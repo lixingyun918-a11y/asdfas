@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>国家职业资格证书管理系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        }
+
+        body {
+            width: 100vw;
+            height: 100vh;
+            background-color: #ffffff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        /* 验证码页面样式 */
+        #verify-page {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            height: 100%;
+        }
+
+        .title {
+            font-size: 28px;
+            color: #000000;
+            margin-bottom: 40px;
+            font-weight: normal;
+        }
+
+        .input-area {
+            display: flex;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+
+        #captcha-input {
+            width: 240px;
+            height: 50px;
+            padding: 0 15px;
+            border: 1px solid #4080ff;
+            border-radius: 4px;
+            font-size: 16px;
+            outline: none;
+            margin-right: 3px;
+        }
+
+        #captcha-input::placeholder {
+            color: #999999;
+        }
+
+        #captcha-input:focus {
+            border-color: #3366cc;
+        }
+
+        #captcha-canvas {
+            width: 160px;
+            height: 50px;
+            border: 1px solid #4080ff;
+            border-radius: 4px;
+            cursor: pointer;
+            background-color: #ffffff;
+        }
+
+        #confirm-btn {
+            width: 280px;
+            height: 55px;
+            background-color: #4080ff;
+            color: #ffffff;
+            border: none;
+            border-radius: 27.5px;
+            font-size: 20px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        #confirm-btn:hover {
+            background-color: #3366cc;
+        }
+
+        #confirm-btn:active {
+            background-color: #2952a3;
+        }
+
+        .error-tip {
+            color: #ff0000;
+            font-size: 14px;
+            margin-top: 10px;
+            height: 20px;
+        }
+
+        /* 证书页面样式 */
+        #cert-page {
+            display: none;
+            width: 100vw;
+            height: 100vh;
+            background-color: #e8f4fc;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        #cert-img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+    </style>
+</head>
+<body>
+    <!-- 验证码验证页面 -->
+    <div id="verify-page">
+        <h1 class="title">请输入验证码</h1>
+        <div class="input-area">
+            <input type="text" id="captcha-input" placeholder="验证码" autocomplete="off">
+            <canvas id="captcha-canvas"></canvas>
+        </div>
+        <div class="error-tip" id="error-tip"></div>
+        <button id="confirm-btn">确认</button>
+    </div>
+
+    <!-- 证书展示页面 -->
+    <div id="cert-page">
+        <!-- 已修改为本地图片引用模式，确保图片文件和HTML文件在同一文件夹下 -->
+        <img id="cert-img" src="certificate.jpg" alt="证书">
+    </div>
+
+    <script>
+        // 全局变量
+        let captchaText = '';
+        let captchaHash = '';
+
+        // DOM元素
+        const verifyPage = document.getElementById('verify-page');
+        const certPage = document.getElementById('cert-page');
+        const captchaInput = document.getElementById('captcha-input');
+        const captchaCanvas = document.getElementById('captcha-canvas');
+        const confirmBtn = document.getElementById('confirm-btn');
+        const errorTip = document.getElementById('error-tip');
+        const ctx = captchaCanvas.getContext('2d');
+
+        // 生成随机验证码
+        async function generateCaptcha() {
+            const chars = 'abcdefghijklmnopqrstuvwxyz';
+            let text = '';
+            for (let i = 0; i < 4; i++) {
+                text += chars[Math.floor(Math.random() * chars.length)];
+            }
+            captchaText = text;
+            captchaHash = await sha256(text);
+            drawCaptcha(text);
+        }
+
+        // 绘制验证码到Canvas
+        function drawCaptcha(text) {
+            ctx.clearRect(0, 0, captchaCanvas.width, captchaCanvas.height);
+            ctx.font = 'italic 32px "Comic Sans MS", cursive';
+            ctx.fillStyle = '#0000ff';
+            for (let i = 0; i < text.length; i++) {
+                const x = 20 + i * 35;
+                const y = 30 + (Math.random() - 0.5) * 8;
+                const angle = (Math.random() - 0.5) * 0.3;
+                ctx.save();
+                ctx.translate(x, y);
+                ctx.rotate(angle);
+                ctx.fillText(text[i], 0, 0);
+                ctx.restore();
+            }
+        }
+
+        // SHA-256哈希函数
+        async function sha256(message) {
+            const encoder = new TextEncoder();
+            const data = encoder.encode(message);
+            const hash = await crypto.subtle.digest('SHA-256', data);
+            return Array.from(new Uint8Array(hash))
+                .map(b => b.toString(16).padStart(2, '0'))
+                .join('');
+        }
+
+        // 校验验证码
+        async function verifyCaptcha() {
+            const input = captchaInput.value.trim().toLowerCase();
+            if (input === '') {
+                errorTip.textContent = '请输入验证码';
+                return;
+            }
+
+            const inputHash = await sha256(input);
+            if (inputHash === captchaHash) {
+                verifyPage.style.display = 'none';
+                certPage.style.display = 'flex';
+                errorTip.textContent = '';
+            } else {
+                errorTip.textContent = '验证码错误';
+                captchaInput.value = '';
+                generateCaptcha();
+            }
+        }
+
+        // 事件监听
+        captchaCanvas.addEventListener('click', () => {
+            generateCaptcha();
+        });
+
+        confirmBtn.addEventListener('click', verifyCaptcha);
+
+        captchaInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (e.ctrlKey || e.metaKey) {
+                    generateCaptcha();
+                } else {
+                    verifyCaptcha();
+                }
+            }
+        });
+
+        // 初始化
+        generateCaptcha();
+        captchaInput.focus();
+    </script>
+</body>
+</html>
